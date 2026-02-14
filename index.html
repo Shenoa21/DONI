@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Secure Access v5.0</title>
+
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    background: black;
+    color: #00ff88;
+    font-family: "Courier New", monospace;
+    text-align: center;
+}
+
+canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: -1;
+}
+
+.container {
+    margin-top: 100px;
+}
+
+input {
+    background: transparent;
+    border: 1px solid #00ff88;
+    color: #00ff88;
+    padding: 8px;
+}
+
+button {
+    background: transparent;
+    border: 1px solid #00ff88;
+    color: #00ff88;
+    padding: 8px 15px;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+button:hover {
+    background: #00ff88;
+    color: black;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div class="container">
+    <h2>🔐 SECURE SYSTEM</h2>
+    <p>Ingrese usuario autorizado</p>
+    <input type="text" id="nombre" placeholder="Usuario">
+    <button onclick="verificar()">Acceder</button>
+</div>
+
+<script>
+
+///////////////////////////
+// MATRIX EFFECT
+///////////////////////////
+
+const canvas = document.getElementById("matrix");
+const ctx = canvas.getContext("2d");
+
+canvas.height = window.innerHeight;
+canvas.width = window.innerWidth;
+
+const letters = "01";
+const fontSize = 14;
+const columns = canvas.width / fontSize;
+const drops = [];
+
+for (let i = 0; i < columns; i++) drops[i] = 1;
+
+function drawMatrix() {
+    ctx.fillStyle = "rgba(0,0,0,0.05)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#00ff88";
+    ctx.font = fontSize + "px monospace";
+
+    for (let i = 0; i < drops.length; i++) {
+        const text = letters.charAt(Math.floor(Math.random() * letters.length));
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.975)
+            drops[i] = 0;
+
+        drops[i]++;
+    }
+}
+
+setInterval(drawMatrix, 35);
+
+///////////////////////////
+// LOGIN
+///////////////////////////
+
+const nombreCorrecto = "ADONIS";
+
+function verificar() {
+    let nombre = document.getElementById("nombre").value.toUpperCase().trim();
+
+    if (nombre === nombreCorrecto) {
+        mostrarIntro(nombre);
+    } else {
+        alert("Acceso denegado.");
+    }
+}
+
+///////////////////////////
+// INTRO CON FRASE
+///////////////////////////
+
+function mostrarIntro(nombre) {
+
+    document.querySelector(".container").innerHTML = `
+        <h2>🔓 ACCESS GRANTED</h2>
+        <p id="texto"></p>
+    `;
+
+    const textoCompleto = `
+Archivo confidencial abierto.
+Clasificación: Prioridad Alta.
+
+${nombre},
+
+Eres mi Loki favorito,
+mi Daredevil sin máscara,
+mi Joel en modo supervivencia,
+y el único jugador que siempre gana mi partida.
+
+Iniciando protocolo de supervivencia...
+`;
+
+    let i = 0;
+
+    function escribir() {
+        if (i < textoCompleto.length) {
+            document.getElementById("texto").innerHTML += textoCompleto.charAt(i);
+            i++;
+            setTimeout(escribir, 35);
+        } else {
+            setTimeout(mostrarInstrucciones, 1500);
+        }
+    }
+
+    escribir();
+}
+
+///////////////////////////
+// INSTRUCCIONES
+///////////////////////////
+
+function mostrarInstrucciones() {
+    document.querySelector(".container").innerHTML = `
+        <h2>🧠 PROTOCOLO DE SUPERVIVENCIA</h2>
+
+        <p><b>CONTROLES:</b></p>
+        <p>W = Arriba</p>
+        <p>S = Abajo</p>
+        <p>A = Izquierda</p>
+        <p>D = Derecha</p>
+        <p>CLICK = Disparar</p>
+
+        <p>Objetivo: Eliminar 15 enemigos y sobrevivir.</p>
+
+        <button onclick="iniciarJuego()">INICIAR MISIÓN</button>
+    `;
+}
+
+////////////////////////////////////////////////////////
+// 🎮 JUEGO
+////////////////////////////////////////////////////////
+
+let canvasGame;
+let ctxGame;
+
+let player = {
+    x: 100,
+    y: 100,
+    size: 25,
+    speed: 3,
+    vida: 100,
+    name: "ADONIS"
+};
+
+let keys = {};
+let enemies = [];
+let bullets = [];
+let gameRunning = true;
+let kills = 0;
+
+function iniciarJuego() {
+
+    kills = 0;
+    player.vida = 100;
+    enemies = [];
+    bullets = [];
+    gameRunning = true;
+
+    document.querySelector(".container").innerHTML = `
+        <h2>🧟 MODO SUPERVIVENCIA</h2>
+        <p>Vida: <span id="vida">100</span>% | Eliminaciones: <span id="kills">0</span></p>
+        <canvas id="gameCanvas" width="900" height="500" 
+        style="background:#111; border:1px solid #00ff88;"></canvas>
+    `;
+
+    canvasGame = document.getElementById("gameCanvas");
+    ctxGame = canvasGame.getContext("2d");
+
+    document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+    document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+    canvasGame.addEventListener("click", shoot);
+
+    spawnEnemy();
+    gameLoop();
+}
+
+function shoot(e) {
+    const rect = canvasGame.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    let dx = mouseX - player.x;
+    let dy = mouseY - player.y;
+    let dist = Math.sqrt(dx*dx + dy*dy);
+
+    bullets.push({
+        x: player.x + player.size/2,
+        y: player.y + player.size/2,
+        dx: dx/dist,
+        dy: dy/dist,
+        speed: 6,
+        size: 5
+    });
+}
+
+function gameLoop() {
+    if (!gameRunning) return;
+
+    ctxGame.clearRect(0, 0, canvasGame.width, canvasGame.height);
+
+    movePlayer();
+    moveEnemies();
+    moveBullets();
+    checkCollisions();
+
+    drawPlayer();
+    drawEnemies();
+    drawBullets();
+
+    requestAnimationFrame(gameLoop);
+}
+
+function movePlayer() {
+    if (keys["w"]) player.y -= player.speed;
+    if (keys["s"]) player.y += player.speed;
+    if (keys["a"]) player.x -= player.speed;
+    if (keys["d"]) player.x += player.speed;
+
+    player.x = Math.max(0, Math.min(canvasGame.width - player.size, player.x));
+    player.y = Math.max(0, Math.min(canvasGame.height - player.size, player.y));
+}
+
+function moveEnemies() {
+    enemies.forEach(enemy => {
+        let dx = player.x - enemy.x;
+        let dy = player.y - enemy.y;
+        let dist = Math.sqrt(dx*dx + dy*dy);
+
+        enemy.x += (dx/dist) * 1.5;
+        enemy.y += (dy/dist) * 1.5;
+
+        if (
+            player.x < enemy.x + enemy.size &&
+            player.x + player.size > enemy.x &&
+            player.y < enemy.y + enemy.size &&
+            player.y + player.size > enemy.y
+        ) {
+            player.vida -= 0.5;
+            document.getElementById("vida").innerText = Math.floor(player.vida);
+            if (player.vida <= 0) gameOver();
+        }
+    });
+}
+
+function moveBullets() {
+    bullets.forEach(b => {
+        b.x += b.dx * b.speed;
+        b.y += b.dy * b.speed;
+    });
+}
+
+function checkCollisions() {
+    bullets.forEach((b, bi) => {
+        enemies.forEach((enemy, ei) => {
+            if (
+                b.x < enemy.x + enemy.size &&
+                b.x + b.size > enemy.x &&
+                b.y < enemy.y + enemy.size &&
+                b.y + b.size > enemy.y
+            ) {
+                enemies.splice(ei,1);
+                bullets.splice(bi,1);
+                kills++;
+                document.getElementById("kills").innerText = kills;
+                if (kills >= 15) victoria();
+            }
+        });
+    });
+}
+
+function drawPlayer() {
+    ctxGame.fillStyle = "#00ff88";
+    ctxGame.fillRect(player.x, player.y, player.size, player.size);
+
+    ctxGame.fillStyle = "white";
+    ctxGame.font = "12px monospace";
+    ctxGame.fillText(player.name, player.x - 5, player.y - 5);
+}
+
+function drawEnemies() {
+    ctxGame.fillStyle = "red";
+    enemies.forEach(enemy => {
+        ctxGame.fillRect(enemy.x, enemy.y, enemy.size, enemy.size);
+    });
+}
+
+function drawBullets() {
+    ctxGame.fillStyle = "yellow";
+    bullets.forEach(b => {
+        ctxGame.fillRect(b.x, b.y, b.size, b.size);
+    });
+}
+
+function spawnEnemy() {
+    enemies.push({
+        x: Math.random()*850,
+        y: Math.random()*450,
+        size: 25
+    });
+}
+
+setInterval(()=>{
+    if(gameRunning) spawnEnemy();
+},3000);
+
+function gameOver() {
+    gameRunning = false;
+    document.querySelector(".container").innerHTML = `
+        <h2>☠ GAME OVER</h2>
+        <p>Incluso cuando el sistema cae… sigues siendo mi jugador favorito.</p>
+        <button onclick="location.reload()">Reiniciar sistema</button>
+    `;
+}
+
+function victoria() {
+    gameRunning = false;
+    document.querySelector(".container").innerHTML = `
+        <h2>🏆 SISTEMA ASEGURADO</h2>
+        <p>ADONIS completó el protocolo.</p>
+        <p>Y sigue ganando todas mis partidas.</p>
+        <button onclick="location.reload()">Reiniciar misión</button>
+    `;
+}
+
+</script>
+</body>
+</html>
